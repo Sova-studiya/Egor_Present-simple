@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Minecraft Present Simple Miner</title>
+    <style>
+        body { 
+            margin: 0; overflow: hidden; 
+            font-family: 'Courier New', Courier, monospace;
+            background: #000;
+            cursor: url('Img/pickaxe.png') 32 32, crosshair;
+            user-select: none;
+        }
+        
+        #game-stage {
+            width: 100vw; height: 100vh;
+            background: url('Img/bg1.jpg') no-repeat center center;
+            background-size: cover;
+            position: relative;
+            transition: background-image 0.8s ease-in-out;
+        }
+
+        .ui {
+            position: absolute; top: 20px; left: 20px;
+            color: #fff; text-shadow: 3px 3px #000;
+            background: rgba(0,0,0,0.8); padding: 20px;
+            border: 4px solid #f39c12; border-radius: 4px;
+            z-index: 1000; min-width: 250px;
+        }
+
+        #next-lvl-btn {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 30px 70px; font-size: 50px;
+            background: #f39c12; color: white;
+            border: 6px solid #a6611a; cursor: pointer;
+            display: none; z-index: 2000;
+        }
+
+        .chest {
+            width: 220px; height: 220px; 
+            position: absolute;
+            background: url('Img/chest.png') no-repeat center center;
+            background-size: contain;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center;
+            z-index: 500;
+            animation: floatSpawn 5s ease-in-out forwards;
+        }
+
+        .chest-text {
+            pointer-events: none;
+            margin-top: -20px;
+            padding: 5px 10px;
+            font-weight: 900; font-size: 28px;
+            color: #fff; 
+            text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+
+        @keyframes floatSpawn {
+            0% { transform: scale(0); opacity: 0; }
+            10% { transform: scale(1); opacity: 1; }
+            90% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .tnt-explosion {
+            background: url('Img/tnt.png') no-repeat center center !important;
+            background-size: contain !important;
+            animation: tntShake 0.1s infinite !important;
+            z-index: 600;
+        }
+
+        @keyframes tntShake {
+            0% { transform: scale(1.3) translate(5px, 5px); }
+            50% { transform: scale(1.3) translate(-5px, -5px); }
+        }
+
+        .shake-screen { animation: screenShake 0.4s; }
+        @keyframes screenShake {
+            25% { transform: translate(15px, 15px); }
+            50% { transform: translate(-15px, -15px); }
+            100% { transform: translate(0,0); }
+        }
+
+        .win-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('Img/win.jpg') no-repeat center center;
+            background-size: cover;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 3000;
+        }
+    </style>
+</head>
+<body onclick="startMusic()">
+
+<audio id="bgMusic" loop>
+    <source src="1.mp3" type="audio/mpeg">
+</audio>
+
+<audio id="openSound">
+    <source src="1.mp3" type="audio/mpeg">
+</audio>
+
+<div id="game-stage">
+    <div class="ui" id="game-ui">
+        <div style="color: #f1c40f;">STAGE: <span id="level">1</span></div>
+        <div>CHESTS: <span id="score">0</span> / <span id="target">5</span></div>
+        <div style="color: #e74c3c;">LIVES: <span id="lives">3</span></div>
+    </div>
+    <button id="next-lvl-btn" onclick="nextLevel()">NEXT LEVEL</button>
+</div>
+
+<div id="final-win" class="win-screen">
+    <h1 style="color: #ffff55; font-size: 60px; text-shadow: 4px 4px #000; text-align: center;">YOU DEFEATED THE DRAGON!</h1>
+    <button onclick="location.reload()" style="padding: 20px; font-size: 24px; cursor: pointer;">PLAY AGAIN</button>
+</div>
+
+<script>
+    const stage = document.getElementById('game-stage');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    const levelEl = document.getElementById('level');
+    const targetEl = document.getElementById('target');
+    const nextBtn = document.getElementById('next-lvl-btn');
+    const winScreen = document.getElementById('final-win');
+    const bgMusic = document.getElementById('bgMusic');
+    const openSound = document.getElementById('openSound');
+    
+    let score = 0;
+    let lives = 3;
+    let currentLevel = 1;
+    let levelTargets = [5, 10, 15, 20, 25]; 
+    let gameActive = true;
+    let musicStarted = false;
+
+    function startMusic() {
+        if (!musicStarted) {
+            bgMusic.play();
+            bgMusic.volume = 0.25; // Фоновая музыка тише
+            musicStarted = true;
+        }
+    }
+
+    // Функция для тихого эффекта открытия
+    function playOpenEffect() {
+        openSound.currentTime = 0.5; // Начинаем чуть позже для "щелчка"
+        openSound.volume = 0.15;    // Очень тихо
+        openSound.play();
+        setTimeout(() => { openSound.pause(); }, 300); // Короткий звук
+    }
+
+    const phrases = [
+        { text: "HE PLAYS", correct: true }, { text: "HE PLAY", correct: false },
+        { text: "I LIKE", correct: true }, { text: "I LIKES", correct: false },
+        { text: "SHE WATCHES", correct: true }, { text: "SHE WATCH", correct: false },
+        { text: "THEY GO", correct: true }, { text: "THEY GOES", correct: false },
+        { text: "WE COOK", correct: true }, { text: "WE COOKS", correct: false },
+        { text: "IT JUMPS", correct: true }, { text: "IT JUMP", correct: false },
+        { text: "YOU EAT", correct: true }, { text: "YOU EATS", correct: false },
+        { text: "SHE FLIES", correct: true }, { text: "SHE FLY", correct: false }
+    ];
+
+    function isOverlapping(x, y) {
+        const chests = document.querySelectorAll('.chest');
+        for (let c of chests) {
+            const rect = c.getBoundingClientRect();
+            const dist = Math.hypot(rect.left - x, rect.top - y);
+            if (dist < 200) return true; 
+        }
+        return false;
+    }
+
+    function createChest() {
+        if (!gameActive || lives <= 0) return;
+
+        let x, y, attempts = 0;
+        do {
+            x = Math.random() * (window.innerWidth - 250) + 20;
+            y = Math.random() * (window.innerHeight * 0.5) + (window.innerHeight * 0.2);
+            attempts++;
+        } while (isOverlapping(x, y) && attempts < 15);
+
+        const chest = document.createElement('div');
+        const data = phrases[Math.floor(Math.random() * phrases.length)];
+        
+        chest.className = 'chest';
+        chest.style.left = x + 'px';
+        chest.style.top = y + 'px';
+        chest.innerHTML = `<div class="chest-text">${data.text}</div>`;
+
+        chest.onclick = function() {
+            startMusic();
+            if (!gameActive) return;
+            if (data.correct) {
+                playOpenEffect(); // Эффект при клике
+                score++;
+                scoreEl.innerText = score;
+                chest.remove();
+                checkLevelObjective();
+            } else {
+                explode(chest);
+            }
+        };
+
+        stage.appendChild(chest);
+        setTimeout(() => { if (chest.parentNode) chest.remove(); }, 5000);
+    }
+
+    function explode(el) {
+        lives--;
+        livesEl.innerText = lives;
+        el.innerHTML = "";
+        el.classList.add('tnt-explosion');
+        stage.classList.add('shake-screen');
+        
+        setTimeout(() => {
+            stage.classList.remove('shake-screen');
+            el.remove();
+            if (lives <= 0) {
+                alert("GAME OVER!");
+                location.reload();
+            }
+        }, 600);
+    }
+
+    function checkLevelObjective() {
+        if (score >= levelTargets[currentLevel - 1]) {
+            gameActive = false;
+            nextBtn.style.display = "block";
+            document.querySelectorAll('.chest').forEach(c => c.remove());
+        }
+    }
+
+    function nextLevel() {
+        currentLevel++;
+        if (currentLevel > 5) {
+            winScreen.style.display = 'flex';
+            document.getElementById('game-ui').style.display = 'none';
+            nextBtn.style.display = 'none';
+            return;
+        }
+        // Используем новые фоны из вашей папки
+        stage.style.backgroundImage = `url('Img/bg${currentLevel}.jpg')`;
+        score = 0;
+        scoreEl.innerText = score;
+        levelEl.innerText = currentLevel;
+        targetEl.innerText = levelTargets[currentLevel - 1];
+        nextBtn.style.display = "none";
+        gameActive = true;
+    }
+
+    setInterval(createChest, 1800);
+</script>
+</body>
+</html>
